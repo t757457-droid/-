@@ -131,9 +131,14 @@
     <main class="relative w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-white p-5 sm:p-8 overflow-hidden">
 
         <!-- サウンド切り替えボタン -->
-        <button id="sound-toggle" onclick="toggleSound()" class="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 flex items-center justify-center transition shadow-sm" title="効果音のオン/オフ">
-            <i id="sound-icon" class="fa-solid fa-volume-high"></i>
-        </button>
+        <div class="absolute top-4 right-4 z-10 flex items-center gap-2">
+            <button id="bgm-toggle" onclick="toggleBgm()" class="w-10 h-10 rounded-full bg-pink-50 hover:bg-pink-100 text-pink-500 flex items-center justify-center transition shadow-sm" title="BGMのオン/オフ">
+                <i id="bgm-icon" class="fa-solid fa-music"></i>
+            </button>
+            <button id="sound-toggle" onclick="toggleSound()" class="w-10 h-10 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 flex items-center justify-center transition shadow-sm" title="効果音のオン/オフ">
+                <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+            </button>
+        </div>
 
         <!-- ==================== 1. スタート画面 ==================== -->
         <section id="screen-start" class="flex flex-col items-center text-center">
@@ -820,9 +825,25 @@
         const explanationText = document.getElementById('explanation-text');
 
         /* =========================================================
-         * 3. 効果音（Web Audio API）
+         * 3. 効果音・BGM（Web Audio API）
          * ========================================================= */
         let audioCtx = null;
+        let bgmEnabled = true;
+        let bgmInterval = null;
+        let bgmStep = 0;
+
+        // 明るく弾むクエスト風メロディ（周波数 Hz / 0は休符）
+        const BGM_MELODY = [
+            659.25, 0, 783.99, 0, 880.00, 0, 783.99, 659.25,
+            587.33, 0, 659.25, 0, 783.99, 0, 523.25, 0,
+            659.25, 0, 783.99, 0, 987.77, 0, 880.00, 783.99,
+            880.00, 0, 659.25, 0, 587.33, 0, 523.25, 0
+        ];
+        const BGM_BASS = [
+            220.00, 220.00, 261.63, 261.63, 196.00, 196.00, 220.00, 220.00,
+            174.61, 174.61, 196.00, 196.00, 220.00, 220.00, 196.00, 196.00
+        ];
+
         function ensureAudio() {
             if (!audioCtx) {
                 const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -830,6 +851,71 @@
             }
             if (audioCtx && audioCtx.state === 'suspended') {
                 audioCtx.resume();
+            }
+        }
+
+        function startBgm() {
+            if (!bgmEnabled || bgmInterval) return;
+            ensureAudio();
+            if (!audioCtx) return;
+
+            bgmInterval = setInterval(() => {
+                if (!bgmEnabled || !audioCtx || audioCtx.state !== 'running') return;
+                const now = audioCtx.currentTime;
+
+                // メロディ音（やさしい三角波）
+                const note = BGM_MELODY[bgmStep % BGM_MELODY.length];
+                if (note > 0) {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(note, now);
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                }
+
+                // ベース音（2拍に1回、低めの正弦波）
+                if (bgmStep % 2 === 0) {
+                    const bassNote = BGM_BASS[(bgmStep / 2) % BGM_BASS.length];
+                    const bOsc = audioCtx.createOscillator();
+                    const bGain = audioCtx.createGain();
+                    bOsc.type = 'sine';
+                    bOsc.frequency.setValueAtTime(bassNote / 2, now);
+                    bGain.gain.setValueAtTime(0.04, now);
+                    bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                    bOsc.connect(bGain);
+                    bGain.connect(audioCtx.destination);
+                    bOsc.start(now);
+                    bOsc.stop(now + 0.3);
+                }
+
+                bgmStep++;
+            }, 155);
+        }
+
+        function stopBgm() {
+            if (bgmInterval) {
+                clearInterval(bgmInterval);
+                bgmInterval = null;
+            }
+        }
+
+        function toggleBgm() {
+            bgmEnabled = !bgmEnabled;
+            const icon = document.getElementById('bgm-icon');
+            const btn = document.getElementById('bgm-toggle');
+            if (bgmEnabled) {
+                if (icon) icon.className = 'fa-solid fa-music';
+                if (btn) btn.className = 'w-10 h-10 rounded-full bg-pink-50 hover:bg-pink-100 text-pink-500 flex items-center justify-center transition shadow-sm';
+                startBgm();
+            } else {
+                if (icon) icon.className = 'fa-solid fa-ban';
+                if (btn) btn.className = 'w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 flex items-center justify-center transition shadow-sm';
+                stopBgm();
             }
         }
 
@@ -973,6 +1059,7 @@
         function startGame(mode) {
             currentMode = mode;
             playSound('start');
+            startBgm();
 
             const pool = currentDifficulty === 'hard' ? QUESTION_POOL_HARD : QUESTION_POOL_NORMAL;
             const perCat = totalQuestions / 5;
@@ -1315,6 +1402,8 @@
 
         function backToTitle() {
             clearInterval(timerInterval);
+            stopBgm();
+            bgmStep = 0;
             screenQuiz.classList.add('hidden');
             screenResult.classList.add('hidden');
             screenStart.classList.remove('hidden');
