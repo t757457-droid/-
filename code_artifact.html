@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文法マスター！ドキドキ文節クエスト</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome (アイコン) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Zen Maru Gothic -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            background: linear-gradient(135deg, #e0e7ff 0%, #f3e8ff 50%, #fce7f3 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        /* ハイライト対象語句 */
+        .target-word {
+            background: linear-gradient(transparent 60%, #fde047 60%);
+            color: #b91c1c;
+            font-weight: 900;
+            padding: 0 4px;
+            border-radius: 4px;
+        }
+        /* 選択中のボタンスタイル */
+        .option-active {
+            transform: scale(1.03);
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+            opacity: 1 !important;
+        }
+        /* 不正解時の揺れアニメーション */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+        /* ポップアップアニメーション */
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            60% { transform: scale(1.15); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        /* 紙吹雪キャンバス */
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 50;
+        }
+        /* ボタンの立体感 */
+        .btn-choice {
+            transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.12);
+        }
+        .btn-choice:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.12);
+        }
+
+        /* ===== バトル画面・モンスターアニメーション ===== */
+        @keyframes monsterFloat {
+            0%, 100% { transform: translateY(0) scale(1, 1); }
+            50% { transform: translateY(-8px) scale(1.03, 0.97); }
+        }
+        .monster-idle {
+            animation: monsterFloat 2.2s ease-in-out infinite;
+        }
+        @keyframes monsterHit {
+            0% { transform: translateX(0) scale(1); filter: brightness(1); }
+            20% { transform: translateX(-10px) scale(0.92, 1.08); filter: brightness(2); }
+            40% { transform: translateX(10px) scale(1.05, 0.95); filter: brightness(1.5); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+            100% { transform: translateX(0) scale(1); filter: brightness(1); }
+        }
+        .monster-hit {
+            animation: monsterHit 0.45s ease-in-out;
+        }
+        @keyframes monsterDefeat {
+            0% { transform: scale(1) rotate(0deg); opacity: 1; }
+            40% { transform: scale(1.15) rotate(-10deg); opacity: 1; }
+            100% { transform: scale(0) rotate(30deg) translateY(30px); opacity: 0; }
+        }
+        .monster-defeat {
+            animation: monsterDefeat 0.55s ease-in forwards;
+        }
+        @keyframes monsterAttack {
+            0% { transform: scale(1) translateY(0); }
+            40% { transform: scale(1.15) translateY(10px); }
+            100% { transform: scale(1) translateY(0); }
+        }
+        .monster-attack {
+            animation: monsterAttack 0.35s ease-in-out;
+        }
+        @keyframes damagePop {
+            0% { transform: translate(-50%, 0) scale(0.6); opacity: 0; }
+            30% { transform: translate(-50%, -20px) scale(1.25); opacity: 1; }
+            80% { transform: translate(-50%, -35px) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -50px) scale(0.8); opacity: 0; }
+        }
+        .damage-pop {
+            animation: damagePop 0.85s ease-out forwards;
+        }
+        @keyframes slashEffect {
+            0% { transform: translate(-50%, -50%) scale(0.4) rotate(-25deg); opacity: 0; }
+            30% { transform: translate(-50%, -50%) scale(1.2) rotate(-25deg); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1.4) rotate(-25deg); opacity: 0; }
+        }
+        .slash-active {
+            animation: slashEffect 0.4s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-3 sm:p-6">
+
+    <!-- 紙吹雪エフェクト用キャンバス -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- メインカードコンテナ -->
+    <main class="relative w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-white p-5 sm:p-8 overflow-hidden">
+
+        <!-- サウンド切り替えボタン -->
+        <button id="sound-toggle" onclick="toggleSound()" class="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 flex items-center justify-center transition shadow-sm" title="効果音のオン/オフ">
+            <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+        </button>
+
+        <!-- ==================== 1. スタート画面 ==================== -->
+        <section id="screen-start" class="flex flex-col items-center text-center">
+            <div class="inline-flex items-center gap-2 bg-indigo-100 text-indigo-700 font-black text-xs sm:text-sm px-4 py-1.5 rounded-full mb-3">
+                <i class="fa-solid fa-book-open"></i> 中学1年 国語文法
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-black text-slate-800 leading-tight mb-2">
+                文法マスター！<br>
+                <span class="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 bg-clip-text text-transparent">ドキドキ文節クエスト</span>
+            </h1>
+            <p class="text-xs sm:text-sm font-bold text-slate-500 mb-4">
+                修飾語・独立語・接続語・並立の関係・補助の関係を<br class="sm:hidden">全100問で楽しくマスターしよう！
+            </p>
+
+            <!-- タブ切り替え（クエスト / 間違えた問題の一覧） -->
+            <div class="w-full max-w-md grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl mb-4">
+                <button id="tab-play" onclick="switchStartTab('play')" class="py-2 px-3 rounded-xl font-black text-xs sm:text-sm bg-white text-indigo-700 shadow-sm transition">
+                    <i class="fa-solid fa-gamepad mr-1"></i>クエスト
+                </button>
+                <button id="tab-mistakes" onclick="switchStartTab('mistakes')" class="py-2 px-3 rounded-xl font-black text-xs sm:text-sm text-slate-500 hover:text-rose-600 transition">
+                    <i class="fa-solid fa-book-bookmark mr-1"></i>にがて一覧 (<span id="mistakes-tab-count">0</span>)
+                </button>
+            </div>
+
+            <!-- タブ1: クエスト設定 -->
+            <div id="start-panel-play" class="w-full max-w-md flex flex-col items-center">
+                <!-- 難易度選択 -->
+                <div class="w-full mb-4">
+                    <div class="text-xs font-black text-slate-500 mb-2 text-left pl-1">
+                        <i class="fa-solid fa-layer-group mr-1 text-indigo-500"></i> 1. むずかしさをえらぶ
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button id="diff-normal" onclick="selectDifficulty('normal')" class="option-active py-3 px-3 bg-emerald-50 border-2 border-emerald-400 text-emerald-800 rounded-2xl font-extrabold text-sm sm:text-base transition flex flex-col items-center">
+                            <span class="flex items-center gap-1"><i class="fa-solid fa-seedling text-emerald-500"></i> ふつう</span>
+                            <span class="text-[11px] font-bold text-emerald-600/80 mt-0.5">基本コース (50問 / ♥5)</span>
+                        </button>
+                        <button id="diff-hard" onclick="selectDifficulty('hard')" class="py-3 px-3 bg-rose-50 border-2 border-rose-200 text-rose-800 rounded-2xl font-extrabold text-sm sm:text-base transition flex flex-col items-center opacity-80 hover:opacity-100">
+                            <span class="flex items-center gap-1"><i class="fa-solid fa-fire text-rose-500"></i> むずかしい</span>
+                            <span class="text-[11px] font-bold text-rose-600/80 mt-0.5">応用・ひっかけ (50問 / ♥3)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 問題数選択 -->
+                <div class="w-full mb-5">
+                    <div class="text-xs font-black text-slate-500 mb-2 text-left pl-1">
+                        <i class="fa-solid fa-list-ol mr-1 text-indigo-500"></i> 2. 問題数をえらぶ
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button id="count-10" onclick="selectQuestionCount(10)" class="option-active py-2.5 px-2 bg-indigo-50 border-2 border-indigo-400 text-indigo-800 rounded-xl font-extrabold text-sm transition">
+                            10問
+                        </button>
+                        <button id="count-20" onclick="selectQuestionCount(20)" class="py-2.5 px-2 bg-indigo-50 border-2 border-indigo-200 text-indigo-800 rounded-xl font-extrabold text-sm transition opacity-80 hover:opacity-100">
+                            20問
+                        </button>
+                        <button id="count-50" onclick="selectQuestionCount(50)" class="py-2.5 px-2 bg-indigo-50 border-2 border-indigo-200 text-indigo-800 rounded-xl font-extrabold text-sm transition opacity-80 hover:opacity-100">
+                            全50問
+                        </button>
+                    </div>
+                </div>
+
+                <!-- モード選択ボタン -->
+                <div class="w-full space-y-3">
+                    <div class="text-xs font-black text-slate-500 text-left pl-1">
+                        <i class="fa-solid fa-gamepad mr-1 text-indigo-500"></i> 3. モードをえらんでスタート！
+                    </div>
+                    <button onclick="startGame('normal')" class="btn-choice w-full py-4 px-6 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white rounded-2xl font-black text-base sm:text-lg flex items-center justify-center gap-3">
+                        <i class="fa-solid fa-mug-hot text-xl"></i>
+                        <span>じっくりモードで遊ぶ</span>
+                    </button>
+                    <button onclick="startGame('timed')" class="btn-choice w-full py-4 px-6 bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 text-white rounded-2xl font-black text-base sm:text-lg flex items-center justify-center gap-3">
+                        <i class="fa-solid fa-stopwatch text-xl"></i>
+                        <span>ドキドキ制限時間モード (15秒)</span>
+                    </button>
+                </div>
+
+                <!-- 未出題の残り問題数（自動リセット案内） -->
+                <div class="w-full mt-4 flex items-center justify-between text-[11px] font-bold text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                    <span><i class="fa-solid fa-box-open text-indigo-500 mr-1"></i>未出題のこり：<span id="unseen-count" class="text-indigo-700 font-black">50</span> / 50問</span>
+                    <span class="text-slate-400">全問出ると自動でリセット</span>
+                </div>
+            </div>
+
+            <!-- タブ2: 間違えた問題の一覧 -->
+            <div id="start-panel-mistakes" class="hidden w-full max-w-md text-left">
+                <div class="flex items-center justify-between mb-2 px-1">
+                    <span class="text-xs font-black text-slate-600">
+                        <i class="fa-solid fa-triangle-exclamation text-rose-500 mr-1"></i>間違えた問題の一覧
+                    </span>
+                    <button id="clear-mistakes-btn" onclick="clearSavedMistakes()" class="hidden text-[11px] font-bold text-rose-500 hover:text-rose-700 underline transition">
+                        <i class="fa-solid fa-trash-can mr-0.5"></i>一覧をクリア
+                    </button>
+                </div>
+                <div id="saved-mistakes-list" class="max-h-72 overflow-y-auto space-y-2 pr-1">
+                    <!-- JSで間違えた問題が入る -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. クイズ画面 ==================== -->
+        <section id="screen-quiz" class="hidden">
+            <!-- ヘッダー情報（問題数・難易度・スコア・コンボ） -->
+            <div class="flex items-center justify-between pr-12 mb-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="bg-indigo-600 text-white font-black text-sm px-3 py-1 rounded-xl shadow-sm">
+                        Q <span id="q-current">1</span> / <span id="q-total">10</span>
+                    </span>
+                    <span id="quiz-diff-badge" class="bg-emerald-100 text-emerald-700 font-black text-xs px-2.5 py-1 rounded-full border border-emerald-200">
+                        ふつう
+                    </span>
+                    <span id="combo-badge" class="hidden bg-amber-400 text-amber-900 font-black text-xs px-2.5 py-1 rounded-full shadow-sm">
+                        <i class="fa-solid fa-fire text-orange-600"></i> <span id="combo-count">0</span> コンボ!
+                    </span>
+                    <span id="lives-display" class="flex items-center gap-0.5 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full text-sm shadow-sm" title="のこり残機">
+                        <!-- ハートがここに入る -->
+                    </span>
+                </div>
+                <div class="text-right font-black text-indigo-700 text-lg whitespace-nowrap">
+                    <i class="fa-solid fa-star text-amber-400 mr-1"></i><span id="score-display">0</span><span class="text-xs ml-0.5 text-slate-500">pt</span>
+                </div>
+            </div>
+
+            <!-- 進捗バー -->
+            <div class="w-full bg-indigo-100 h-2 rounded-full overflow-hidden mb-3">
+                <div id="progress-bar" class="bg-gradient-to-r from-indigo-500 to-purple-500 h-full w-0 transition-all duration-300"></div>
+            </div>
+
+            <!-- 制限時間バー（制限時間モード時のみ表示） -->
+            <div id="timer-container" class="hidden mb-4">
+                <div class="flex justify-between items-center text-xs font-black text-rose-600 mb-1">
+                    <span><i class="fa-solid fa-clock mr-1"></i>のこり時間</span>
+                    <span id="timer-text">15.0秒</span>
+                </div>
+                <div class="w-full bg-rose-100 h-2.5 rounded-full overflow-hidden">
+                    <div id="timer-bar" class="bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 h-full w-full transition-all duration-100"></div>
+                </div>
+            </div>
+
+            <!-- 可愛いモンスターバトルステージ -->
+            <div id="battle-stage" class="relative w-full rounded-2xl bg-gradient-to-b from-sky-100 via-indigo-50 to-emerald-100 border-2 border-indigo-200 p-3 sm:p-4 mb-4 overflow-hidden shadow-inner">
+                <!-- 背景の雲・草装飾 -->
+                <div class="absolute top-2 left-4 text-white/80 text-xl pointer-events-none"><i class="fa-solid fa-cloud"></i></div>
+                <div class="absolute top-4 right-8 text-white/70 text-lg pointer-events-none"><i class="fa-solid fa-cloud"></i></div>
+                <div class="absolute bottom-0 inset-x-0 h-6 bg-emerald-200/70 rounded-t-[50%] pointer-events-none"></div>
+
+                <!-- 上段：モンスター名・HP・討伐数 -->
+                <div class="relative z-10 flex items-center justify-between gap-2 mb-1">
+                    <div class="flex items-center gap-2">
+                        <span id="monster-name" class="bg-white/90 text-indigo-800 font-black text-xs sm:text-sm px-2.5 py-0.5 rounded-full shadow-sm border border-indigo-100">
+                            ぷるんスライム
+                        </span>
+                    </div>
+                    <span class="bg-amber-100 text-amber-800 font-black text-xs px-2.5 py-0.5 rounded-full border border-amber-200">
+                        <i class="fa-solid fa-crown text-amber-500 mr-1"></i>たおした数: <span id="defeated-count">0</span>
+                    </span>
+                </div>
+
+                <!-- モンスター表示エリア -->
+                <div class="relative z-10 flex flex-col items-center justify-center h-28 sm:h-32">
+                    <!-- 斬撃エフェクト -->
+                    <div id="slash-fx" class="hidden absolute top-1/2 left-1/2 w-24 h-2 bg-gradient-to-r from-transparent via-amber-300 to-white rounded-full shadow-[0_0_15px_#fbbf24] pointer-events-none z-20"></div>
+                    <!-- ダメージ表示ポップアップ -->
+                    <div id="damage-text" class="hidden absolute top-1/3 left-1/2 text-2xl sm:text-3xl font-black text-rose-500 drop-shadow-[0_2px_0_#fff] pointer-events-none z-30 whitespace-nowrap">
+                        -1
+                    </div>
+                    <!-- モンスターSVG本体 -->
+                    <div id="monster-sprite" class="monster-idle w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center select-none">
+                        <!-- JSで可愛いSVGが入る -->
+                    </div>
+                </div>
+
+                <!-- 下段：モンスターセリフ -->
+                <div class="relative z-10 text-center">
+                    <span id="monster-speech" class="inline-block bg-white/90 text-slate-700 font-bold text-[11px] sm:text-xs px-3 py-1 rounded-full shadow-sm border border-slate-100">
+                        「もんぷー！正解できるかな？」
+                    </span>
+                </div>
+            </div>
+
+            <!-- 問題カード -->
+            <div id="question-card" class="relative bg-indigo-50/70 border-2 border-indigo-100 rounded-2xl p-5 sm:p-7 mb-5 text-center">
+                <div class="text-xs font-black text-indigo-500 mb-2">
+                    色のついた文節のはたらき・関係はどれ？
+                </div>
+                <p id="question-sentence" class="text-xl sm:text-2xl font-black text-slate-800 leading-relaxed">
+                    <!-- 問題文がここに入る -->
+                </p>
+                <!-- ポップアップフィードバック -->
+                <div id="feedback-popup" class="hidden absolute -top-4 left-1/2 -translate-x-1/2 bg-amber-400 text-amber-950 font-black text-sm px-4 py-1 rounded-full shadow-lg border-2 border-white whitespace-nowrap animate-pop">
+                    ナイス！
+                </div>
+            </div>
+
+            <!-- 選択肢ボタン（5つ） -->
+            <div id="choices-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <button onclick="selectAnswer('修飾語')" data-choice="修飾語" class="btn-choice choice-btn py-3.5 px-4 bg-white hover:bg-indigo-50 border-2 border-indigo-200 text-slate-800 rounded-2xl font-black text-base flex items-center justify-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center text-xs"><i class="fa-solid fa-magnifying-glass"></i></span>
+                    修飾語
+                </button>
+                <button onclick="selectAnswer('独立語')" data-choice="独立語" class="btn-choice choice-btn py-3.5 px-4 bg-white hover:bg-indigo-50 border-2 border-indigo-200 text-slate-800 rounded-2xl font-black text-base flex items-center justify-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-xs"><i class="fa-solid fa-bullhorn"></i></span>
+                    独立語
+                </button>
+                <button onclick="selectAnswer('接続語')" data-choice="接続語" class="btn-choice choice-btn py-3.5 px-4 bg-white hover:bg-indigo-50 border-2 border-indigo-200 text-slate-800 rounded-2xl font-black text-base flex items-center justify-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs"><i class="fa-solid fa-link"></i></span>
+                    接続語
+                </button>
+                <button onclick="selectAnswer('並立の関係')" data-choice="並立の関係" class="btn-choice choice-btn py-3.5 px-4 bg-white hover:bg-indigo-50 border-2 border-indigo-200 text-slate-800 rounded-2xl font-black text-base flex items-center justify-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center text-xs"><i class="fa-solid fa-equals"></i></span>
+                    並立の関係
+                </button>
+                <button onclick="selectAnswer('補助の関係')" data-choice="補助の関係" class="btn-choice choice-btn sm:col-span-2 py-3.5 px-4 bg-white hover:bg-indigo-50 border-2 border-indigo-200 text-slate-800 rounded-2xl font-black text-base flex items-center justify-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-pink-100 text-pink-600 flex items-center justify-center text-xs"><i class="fa-solid fa-hands-helping"></i></span>
+                    補助の関係
+                </button>
+            </div>
+
+            <!-- 解説・次へエリア -->
+            <div id="explanation-box" class="hidden rounded-2xl p-4 sm:p-5 border-2 mb-2 transition-all">
+                <div class="flex items-center gap-2 font-black text-lg mb-1" id="explanation-title">
+                    <!-- 正解 / 不正解 -->
+                </div>
+                <p id="explanation-text" class="text-sm font-bold text-slate-700 leading-relaxed mb-4">
+                    <!-- 解説文 -->
+                </p>
+                <button id="next-btn" onclick="nextQuestion()" class="btn-choice w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-base flex items-center justify-center gap-2">
+                    <span>次の問題へ</span> <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 3. 結果画面 ==================== -->
+        <section id="screen-result" class="hidden text-center">
+            <div id="result-rank" class="inline-block bg-gradient-to-r from-amber-400 to-orange-400 text-amber-950 font-black text-xl sm:text-2xl px-6 py-2 rounded-full shadow-md mb-3">
+                🏆 Sランク！文法マスター
+            </div>
+            <p id="result-message" class="text-sm sm:text-base font-bold text-slate-600 mb-5">
+                すばらしい成績！
+            </p>
+
+            <!-- スコアサマリー -->
+            <div class="flex items-center justify-around bg-slate-50 border-2 border-slate-100 rounded-2xl py-4 px-2 mb-6">
+                <div>
+                    <div class="text-xs font-bold text-slate-400">正解数</div>
+                    <div class="text-2xl sm:text-3xl font-black text-slate-800"><span id="result-correct">0</span> <span class="text-base text-slate-400">/ <span id="result-total">10</span></span></div>
+                </div>
+                <div class="w-px h-10 bg-slate-200"></div>
+                <div>
+                    <div class="text-xs font-bold text-slate-400">最大コンボ</div>
+                    <div class="text-2xl sm:text-3xl font-black text-amber-500"><span id="result-max-combo">0</span><span class="text-xs ml-0.5 text-slate-400">回</span></div>
+                </div>
+                <div class="w-px h-10 bg-slate-200"></div>
+                <div>
+                    <div class="text-xs font-bold text-slate-400">スコア</div>
+                    <div class="text-2xl sm:text-3xl font-black text-indigo-600"><span id="result-score">0</span><span class="text-xs ml-0.5 text-slate-400">pt</span></div>
+                </div>
+            </div>
+
+            <!-- 間違えた問題の振り返り -->
+            <div id="wrong-review-section" class="hidden text-left mb-6">
+                <h3 class="font-black text-slate-700 text-sm mb-2 flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left text-rose-500"></i> 間違えた問題のふりかえり
+                </h3>
+                <div id="wrong-list" class="max-h-56 overflow-y-auto space-y-2 pr-1">
+                    <!-- 間違えた問題リスト -->
+                </div>
+            </div>
+
+            <!-- アクションボタン -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button onclick="startGame(currentMode)" class="btn-choice py-3.5 px-4 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-2xl font-black text-base flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rotate-right"></i> もう一度挑戦！
+                </button>
+                <button onclick="backToTitle()" class="btn-choice py-3.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-black text-base flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-house"></i> タイトルに戻る
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /* =========================================================
+         * 1. 問題プール（合計100問・学校文法準拠）
+         * ========================================================= */
+        const QUESTION_POOL_NORMAL = [
+            // --- 修飾語 (10問) ---
+            { sentence: "<span class='target-word'>きれいな</span>花が咲く。", answer: "修飾語", explanation: "「どんな花？」と、後ろの名詞（体言）「花が」を詳しく説明している「連体修飾語」だよ！" },
+            { sentence: "彼は<span class='target-word'>ゆっくり</span>歩く。", answer: "修飾語", explanation: "「どのように歩く？」と、後ろの動詞（用言）「歩く」を詳しく説明している「連用修飾語」だよ！" },
+            { sentence: "机の上に<span class='target-word'>赤い</span>リンゴがある。", answer: "修飾語", explanation: "後ろの名詞（体言）「リンゴが」を詳しく説明している「連体修飾語」だよ！" },
+            { sentence: "妹は<span class='target-word'>とても</span>うれしそうだ。", answer: "修飾語", explanation: "「どれくらい？」と、後ろの形容動詞（用言）「うれしそうだ」を詳しく説明している「連用修飾語」だよ！" },
+            { sentence: "<span class='target-word'>大きな</span>犬が走っている。", answer: "修飾語", explanation: "後ろの名詞（体言）「犬が」を詳しく説明している「連体修飾語」だよ！" },
+            { sentence: "朝は<span class='target-word'>早く</span>起きて勉強した。", answer: "修飾語", explanation: "「どのように起きる？」と、後ろの動詞（用言）「起きて」を詳しく説明している「連用修飾語」だよ！" },
+            { sentence: "空に<span class='target-word'>白い</span>雲が浮かんでいる。", answer: "修飾語", explanation: "後ろの名詞（体言）「雲が」を詳しく説明している「連体修飾語」だよ！" },
+            { sentence: "私は<span class='target-word'>この</span>本が大好きだ。", answer: "修飾語", explanation: "連体詞「この」が後ろの名詞「本が」を詳しく説明している「連体修飾語」だよ！" },
+            { sentence: "姉は<span class='target-word'>静かに</span>部屋を出た。", answer: "修飾語", explanation: "「どのように出た？」と、後ろの動詞「出た」を詳しく説明している「連用修飾語」だよ！" },
+            { sentence: "公園で<span class='target-word'>楽しく</span>遊んだ。", answer: "修飾語", explanation: "「どのように遊んだ？」と、後ろの動詞「遊んだ」を詳しく説明している「連用修飾語」だよ！" },
+
+            // --- 独立語 (10問) ---
+            { sentence: "<span class='target-word'>あっ、</span>宿題を忘れた。", answer: "独立語", explanation: "おどろきなどの気持ち（感動）を表し、他の文節と直接つながらない「独立語」だよ！" },
+            { sentence: "<span class='target-word'>太郎君、</span>おはよう。", answer: "独立語", explanation: "人への「呼びかけ」を表す文節は、他の文節と直接つながらない「独立語」だよ！" },
+            { sentence: "<span class='target-word'>はい、</span>わかりました。", answer: "独立語", explanation: "返事（応答）を表す文節だよ。他の文節から独立しているから「独立語」！" },
+            { sentence: "<span class='target-word'>まあ、</span>なんてすてきな絵だろう。", answer: "独立語", explanation: "「まあ」は感動を表す文節で、文の中で独立した働きをする「独立語」だよ！" },
+            { sentence: "<span class='target-word'>おーい、</span>こっちへおいで。", answer: "独立語", explanation: "人への「呼びかけ」を表す文節なので「独立語」だよ！" },
+            { sentence: "<span class='target-word'>いいえ、</span>ちがいます。", answer: "独立語", explanation: "返事（応答）を表す文節は、他の文節から独立している「独立語」だよ！" },
+            { sentence: "<span class='target-word'>わあ、</span>星がたくさん見える。", answer: "独立語", explanation: "おどろきや感動を表す文節は「独立語」だよ！" },
+            { sentence: "<span class='target-word'>お母さん、</span>おなかがすいたよ。", answer: "独立語", explanation: "「お母さん、」は呼びかけを表す文節なので「独立語」だよ！" },
+            { sentence: "<span class='target-word'>ええ、</span>すぐに行きます。", answer: "独立語", explanation: "返事（応答）を表す文節なので「独立語」だよ！" },
+            { sentence: "<span class='target-word'>さようなら、</span>また明日会おうね。", answer: "独立語", explanation: "あいさつを表す文節も、他の文節と直接つながらない「独立語」だよ！" },
+
+            // --- 接続語 (10問) ---
+            { sentence: "雨が降った。<span class='target-word'>だから</span>試合は中止だ。", answer: "接続語", explanation: "前の文と後ろの文を「原因→結果（順接）」でつないでいる「接続語」だよ！" },
+            { sentence: "一生懸命走る。<span class='target-word'>しかし、</span>間に合わない。", answer: "接続語", explanation: "前の内容と反対の内容をつなぐ（逆接）働きをする「接続語」だよ！" },
+            { sentence: "今日は晴れだ。<span class='target-word'>そして</span>とても暖かい。", answer: "接続語", explanation: "前の文に後ろの文を付け加えてつないでいる（並列・累加）の「接続語」だよ！" },
+            { sentence: "電車で行くか、<span class='target-word'>それとも</span>バスで行くか。", answer: "接続語", explanation: "どちらかを選ぶときにつなぐ（選択）働きをする「接続語」だよ！" },
+            { sentence: "宿題を終えた。<span class='target-word'>それから</span>ゲームをした。", answer: "接続語", explanation: "前の出来事に続けて次の出来事をつなぐ（順接・添加）の「接続語」だよ！" },
+            { sentence: "よく寝た。<span class='target-word'>けれど</span>まだ眠い。", answer: "接続語", explanation: "前の内容と反対の内容をつなぐ（逆接）の「接続語」だよ！" },
+            { sentence: "駅は近い。<span class='target-word'>したがって</span>歩いて行ける。", answer: "接続語", explanation: "前の理由から後ろの結果を導く（順接）の「接続語」だよ！" },
+            { sentence: "姉は数学が得意だ。<span class='target-word'>また、</span>英語も話せる。", answer: "接続語", explanation: "前の文に同じ方向の内容を付け加える（並列・添加）の「接続語」だよ！" },
+            { sentence: "テストは終わった。<span class='target-word'>ところで、</span>明日は遠足だね。", answer: "接続語", explanation: "話題を切り替える（転換）働きをする「接続語」だよ！" },
+            { sentence: "風邪をひいた。<span class='target-word'>なぜなら、</span>薄着で寝たからだ。", answer: "接続語", explanation: "前の文の理由を後ろで説明する（補足・説明）の「接続語」だよ！" },
+
+            // --- 並立の関係 (10問) ---
+            { sentence: "<span class='target-word'>リンゴと ミカンを</span>買う。", answer: "並立の関係", explanation: "「リンゴと」と「ミカンを」が対等に並んでいるよ！順番を入れ替えても意味が通じるのがポイント。" },
+            { sentence: "みんなで<span class='target-word'>歌ったり 踊ったり</span>する。", answer: "並立の関係", explanation: "「歌ったり」と「踊ったり」が対等に並んでいる「並立の関係」だよ！" },
+            { sentence: "この部屋は<span class='target-word'>明るくて 広い</span>。", answer: "並立の関係", explanation: "「明るくて」と「広い」は部屋の特徴が対等に並んでいる「並立の関係」だよ！" },
+            { sentence: "<span class='target-word'>兄や 姉と</span>ゲームをした。", answer: "並立の関係", explanation: "「兄や」と「姉と」が同じ立場で対等に並んでいる「並立の関係」だよ！" },
+            { sentence: "筆箱の中に<span class='target-word'>鉛筆と 消しゴムが</span>ある。", answer: "並立の関係", explanation: "「鉛筆と」と「消しゴムが」が対等に並んでいる「並立の関係」だよ！" },
+            { sentence: "この犬は<span class='target-word'>小さくて かわいい</span>。", answer: "並立の関係", explanation: "「小さくて」と「かわいい」が対等に並んでいる「並立の関係」だよ！" },
+            { sentence: "休日は本を<span class='target-word'>読んだり 書いたり</span>する。", answer: "並立の関係", explanation: "「読んだり」と「書いたり」が対等に並んでいる「並立の関係」だよ！" },
+            { sentence: "<span class='target-word'>山や 川を</span>見に出かけた。", answer: "並立の関係", explanation: "「山や」と「川を」が同じ立場で並んでいる「並立の関係」だよ！" },
+            { sentence: "その道は<span class='target-word'>暗くて 細い</span>。", answer: "並立の関係", explanation: "「暗くて」と「細い」が対等に並んでいる「並立の関係」だよ！" },
+            { sentence: "花壇に<span class='target-word'>バラと チューリップが</span>咲く。", answer: "並立の関係", explanation: "「バラと」と「チューリップが」が対等に並んでいる「並立の関係」だよ！" },
+
+            // --- 補助の関係 (10問) ---
+            { sentence: "今、手紙を<span class='target-word'>書いて いる</span>。", answer: "補助の関係", explanation: "後ろの「いる」は「存在する」ではなく、動作が続いている意味を添える「補助の関係」だよ！" },
+            { sentence: "新しいケーキを<span class='target-word'>食べて みる</span>。", answer: "補助の関係", explanation: "後ろの「みる」は「目で眺める」ではなく、「ためしにやってみる」という意味を添える「補助の関係」だよ！" },
+            { sentence: "今日はあまり<span class='target-word'>楽しく ない</span>。", answer: "補助の関係", explanation: "後ろの「ない」が前の「楽しく」に打ち消しの意味を添える「補助の関係」だよ！" },
+            { sentence: "机の上に本が<span class='target-word'>置いて ある</span>。", answer: "補助の関係", explanation: "後ろの「ある」が前の「置いて」に「その状態が保たれている」意味を添える「補助の関係」だよ！" },
+            { sentence: "忘れないようにメモを<span class='target-word'>取って おく</span>。", answer: "補助の関係", explanation: "後ろの「おく」が「あらかじめ準備しておく」という意味を添える「補助の関係」だよ！" },
+            { sentence: "うっかり皿を<span class='target-word'>割って しまった</span>。", answer: "補助の関係", explanation: "後ろの「しまった」が「完了・後悔」の意味を添える「補助の関係」だよ！" },
+            { sentence: "外で雨が<span class='target-word'>降って きた</span>。", answer: "補助の関係", explanation: "後ろの「きた」が「〜し始めた（変化）」という意味を添える「補助の関係」だよ！" },
+            { sentence: "これからも練習を<span class='target-word'>続けて いく</span>。", answer: "補助の関係", explanation: "後ろの「いく」が「これから先も続く」という意味を添える「補助の関係」だよ！" },
+            { sentence: "この絵をみんなに<span class='target-word'>見て ほしい</span>。", answer: "補助の関係", explanation: "後ろの「ほしい」が前の「見て」に希望の意味を添える「補助の関係」だよ！" },
+            { sentence: "今日はあまり<span class='target-word'>寒く ない</span>。", answer: "補助の関係", explanation: "後ろの「ない」が前の「寒く」に打ち消しの意味を添える「補助の関係」だよ！" }
+        ];
+
+        const QUESTION_POOL_HARD = [
+            // --- 修飾語 (10問) ---
+            { sentence: "<span class='target-word'>きのう、</span>駅の前で偶然友達に会った。", answer: "修飾語", explanation: "すぐ後ろの「駅の前で」ではなく、離れた文節「会った」を詳しく説明している（いつ会った？→きのう）連用修飾語だよ！" },
+            { sentence: "庭の隅で<span class='target-word'>美しく</span>バラが咲いた。", answer: "修飾語", explanation: "「美しく」は主語「バラが」を飛び越えて、後ろの動詞「咲いた」を説明している連用修飾語だよ！" },
+            { sentence: "彼は<span class='target-word'>リンゴを</span>皮ごと食べてしまった。", answer: "修飾語", explanation: "「リンゴを」は「並立の関係」ではなく、「食べる」の対象を表す連用修飾語だよ！" },
+            { sentence: "先生が<span class='target-word'>とても</span>わかりやすく説明してくれた。", answer: "修飾語", explanation: "副詞「とても」は、後ろの形容詞「わかりやすく」を詳しく説明している連用修飾語だよ！" },
+            { sentence: "<span class='target-word'>ある</span>日、不思議な手紙が届いた。", answer: "修飾語", explanation: "連体詞「ある」が後ろの名詞「日」を詳しく説明している「連体修飾語」だよ！" },
+            { sentence: "<span class='target-word'>もし</span>雨が降ったら、遠足は中止だ。", answer: "修飾語", explanation: "副詞「もし」が後ろの「降ったら」を修飾する「連用修飾語」だよ！接続語のように見えてひっかかりやすい超重要問題。" },
+            { sentence: "弟が<span class='target-word'>やっと</span>自転車に乗れるようになった。", answer: "修飾語", explanation: "副詞「やっと」が後ろの「乗れる」を修飾している「連用修飾語」だよ！" },
+            { sentence: "窓から<span class='target-word'>冷たい</span>夜風が吹き込んできた。", answer: "修飾語", explanation: "後ろの名詞「夜風が」を詳しく説明している「連体修飾語」だよ！" },
+            { sentence: "私は<span class='target-word'>あらゆる</span>方法を試してみた。", answer: "修飾語", explanation: "連体詞「あらゆる」が後ろの名詞「方法を」を詳しく説明している「連体修飾語」だよ！" },
+            { sentence: "彼は<span class='target-word'>決して</span>あきらめなかった。", answer: "修飾語", explanation: "副詞「決して」が後ろの打ち消し「あきらめなかった」を修飾する「連用修飾語」（呼応の副詞）だよ！" },
+
+            // --- 独立語 (10問) ---
+            { sentence: "<span class='target-word'>いや、</span>それは少し違うと思います。", answer: "独立語", explanation: "前の発言を打ち消す「応答」の文節だよ。「しかし」のような接続語と似て見えるけど、独立した働きをする「独立語」なんだ！" },
+            { sentence: "<span class='target-word'>さあ、</span>いよいよ試合の開始だ。", answer: "独立語", explanation: "「さあ」は気持ちを切り替えるかけ声（感動）を表す「独立語」だよ。接続語っぽく見えるから要注意！" },
+            { sentence: "<span class='target-word'>読書、</span>それは私にとって最高の時間だ。", answer: "独立語", explanation: "文の最初で話題をぽんと提示する文節（提示語）は、他の文節と直接つながらない「独立語」なんだ！" },
+            { sentence: "<span class='target-word'>なるほど、</span>そういう考え方もあるね。", answer: "独立語", explanation: "納得の気持ち（応答・感動）を表す文節で、他の文節から独立している「独立語」だよ！" },
+            { sentence: "<span class='target-word'>平和、</span>それこそがみんなの願いだ。", answer: "独立語", explanation: "話題を提示する「提示語」なので、独立した働きをする「独立語」だよ！" },
+            { sentence: "<span class='target-word'>おい、</span>忘れ物をしているぞ。", answer: "独立語", explanation: "人への「呼びかけ」を表す文節なので「独立語」だよ！" },
+            { sentence: "<span class='target-word'>うん、</span>私もそう思うよ。", answer: "独立語", explanation: "相手の言葉に対する返事（応答）なので「独立語」だよ！" },
+            { sentence: "<span class='target-word'>あら、</span>もうこんな時間なのね。", answer: "独立語", explanation: "おどろき（感動）を表す文節なので「独立語」だよ！" },
+            { sentence: "<span class='target-word'>夢、</span>それを追いかけて努力する。", answer: "独立語", explanation: "文頭で話題を提示する「提示語」なので「独立語」だよ！" },
+            { sentence: "<span class='target-word'>もしもし、</span>聞こえていますか。", answer: "独立語", explanation: "電話などでの呼びかけを表す文節なので「独立語」だよ！" },
+
+            // --- 接続語 (10問) ---
+            { sentence: "朝はパンを食べた。<span class='target-word'>また、</span>昼はうどんにした。", answer: "接続語", explanation: "「また」は前の文に後ろの文を付け加えてつなぐ（並立・添加）の「接続語」だよ！" },
+            { sentence: "テストは終わった。<span class='target-word'>ところで、</span>夏休みの予定は？", answer: "接続語", explanation: "話題をガラッと変える（転換）働きをする「接続語」だよ！" },
+            { sentence: "明日は雨らしい。<span class='target-word'>なぜなら、</span>台風が近づいているからだ。", answer: "接続語", explanation: "前の文の理由を後ろで説明する（補足・説明）の「接続語」だよ！" },
+            { sentence: "一生懸命練習した。<span class='target-word'>けれども、</span>優勝には届かなかった。", answer: "接続語", explanation: "前の事実から予想される結果とは反対の内容をつなぐ（逆接）の「接続語」だよ！" },
+            { sentence: "兄は背が高い。<span class='target-word'>一方、</span>弟は小柄だ。", answer: "接続語", explanation: "2つの事柄を比べる（対比）働きをする「接続語」だよ！" },
+            { sentence: "今日はとても寒い。<span class='target-word'>すなわち、</span>冬が来たのだ。", answer: "接続語", explanation: "前の内容を別の言葉で言い換える（説明・換言）の「接続語」だよ！" },
+            { sentence: "彼は歌がうまい。<span class='target-word'>しかも、</span>ギターも弾ける。", answer: "接続語", explanation: "前の内容にさらに情報を付け加える（添加）の「接続語」だよ！" },
+            { sentence: "バスで行くか、<span class='target-word'>あるいは</span>歩いて行くか迷う。", answer: "接続語", explanation: "どちらかを選ぶときにつなぐ（選択）の「接続語」だよ！" },
+            { sentence: "雨がやんだ。<span class='target-word'>だが、</span>風はまだ強い。", answer: "接続語", explanation: "前の内容と反対の内容をつなぐ（逆接）の「接続語」だよ！" },
+            { sentence: "準備がすべて終わった。<span class='target-word'>では、</span>出発しよう。", answer: "接続語", explanation: "前の内容を受けて次の行動へ移る（順接・転換）の「接続語」だよ！" },
+
+            // --- 並立の関係 (10問) ---
+            { sentence: "このケーキは<span class='target-word'>甘くて おいしい</span>。", answer: "並立の関係", explanation: "「甘くて」と「おいしい」が対等に並んでいるよ！入れ替えても意味が通じるのが見分けるコツ。" },
+            { sentence: "彼は<span class='target-word'>走ったり 歩いたり</span>しながらゴールを目指した。", answer: "並立の関係", explanation: "「走ったり」と「歩いたり」が対等に並んでいる「並立の関係」だよ！" },
+            { sentence: "テストでは<span class='target-word'>国語や 数学の</span>点数が上がった。", answer: "並立の関係", explanation: "「国語や」と「数学の」が対等な立場で並んでいる「並立の関係」だよ！" },
+            { sentence: "母は<span class='target-word'>静かで 落ち着いた</span>店を選んだ。", answer: "並立の関係", explanation: "「静かで」と「落ち着いた」は、どちらも後ろの「店を」を説明する対等な「並立の関係」だよ！" },
+            { sentence: "夏休みは<span class='target-word'>泳ぐか 走るか</span>して体を鍛えたい。", answer: "並立の関係", explanation: "「泳ぐか」と「走るか」が対等に並んでいる「並立の関係」だよ！" },
+            { sentence: "ここは<span class='target-word'>夏も 冬も</span>観光客でにぎわう。", answer: "並立の関係", explanation: "「夏も」と「冬も」が同じ立場で対等に並んでいる「並立の関係」だよ！" },
+            { sentence: "彼女は<span class='target-word'>明るく 元気に</span>あいさつをした。", answer: "並立の関係", explanation: "「明るく」と「元気に」が対等に並んで「あいさつをした」を修飾する「並立の関係」だよ！" },
+            { sentence: "机の上に<span class='target-word'>赤や 青の</span>ペンが並んでいる。", answer: "並立の関係", explanation: "「赤や」と「青の」が対等に並んでいる「並立の関係」だよ！" },
+            { sentence: "その映画は<span class='target-word'>面白く 感動的な</span>内容だった。", answer: "並立の関係", explanation: "「面白く」と「感動的な」が対等に並んでいる「並立の関係」だよ！" },
+            { sentence: "私たちは<span class='target-word'>歌い 踊り</span>ながら夜を明かした。", answer: "並立の関係", explanation: "「歌い」と「踊り」が対等に並んでいる「並立の関係」だよ！" },
+
+            // --- 補助の関係 (10問) ---
+            { sentence: "忘れないうちにノートに<span class='target-word'>書いて おく</span>。", answer: "補助の関係", explanation: "「おく」は「机に置く（本動詞）」ではなく、「あらかじめ準備する」という意味を添える補助動詞なので「補助の関係」だよ！" },
+            { sentence: "空が暗くなり、雨が<span class='target-word'>降って きた</span>。", answer: "補助の関係", explanation: "「きた」は「学校へ来る（本動詞）」ではなく、「〜し始めた」という意味を添える補助動詞だから「補助の関係」だよ！" },
+            { sentence: "せっかく作ったので、ぜひ<span class='target-word'>食べて みて</span>ください。", answer: "補助の関係", explanation: "「みて」は「目で眺める（本動詞）」ではなく、「ためしに〜する」という意味を添える補助動詞だよ！" },
+            { sentence: "この問題なら、もう少し考えれば<span class='target-word'>解ける だろう</span>。", answer: "補助の関係", explanation: "前の「解ける」に後ろの「だろう」が意味を添えている「補助の関係」だよ！" },
+            { sentence: "図書館の本をうっかり家に<span class='target-word'>置いて しまった</span>。", answer: "補助の関係", explanation: "「しまった」は「箱にしまう（本動詞）」ではなく、「完了・後悔」を添える補助動詞だから「補助の関係」だよ！" },
+            { sentence: "彼は毎日欠かさず日記を<span class='target-word'>書き 続けて</span>いる。", answer: "補助の関係", explanation: "「続けて」が前の「書き」に「継続」の意味を添える補助動詞で、「補助の関係」だよ！" },
+            { sentence: "これからますます寒くなって<span class='target-word'>いく だろう</span>。", answer: "補助の関係", explanation: "後ろの文節が前の文節の意味を補っている「補助の関係」だよ！" },
+            { sentence: "その話は少しも<span class='target-word'>おかしく ない</span>。", answer: "補助の関係", explanation: "後ろの補助形容詞「ない」が前の「おかしく」に打ち消しの意味を添える「補助の関係」だよ！" },
+            { sentence: "壁に大きなポスターが<span class='target-word'>貼って ある</span>。", answer: "補助の関係", explanation: "後ろの補助動詞「ある」が「その状態が残っている」意味を添える「補助の関係」だよ！" },
+            { sentence: "大事なことは何度も<span class='target-word'>読み かえして</span>みよう。", answer: "補助の関係", explanation: "「かえして」が「もう一度〜する」という意味を添える補助の関係だよ！" }
+        ];
+
+        /* =========================================================
+         * 2. ゲーム状態・変数
+         * ========================================================= */
+        let totalQuestions = 10;
+        const TIME_LIMIT = 15.0;
+
+        let currentDifficulty = 'normal';
+        let currentMode = 'normal';
+        let questions = [];
+        let currentIndex = 0;
+        let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let correctCount = 0;
+        let maxLives = 5;
+        let lives = 5;
+        let isGameOver = false;
+        let wrongHistory = [];
+        let isAnswered = false;
+        let soundEnabled = true;
+
+        let timerInterval = null;
+        let timeLeft = TIME_LIMIT;
+
+        // 出題済み記録（localStorageキー）
+        const SEEN_STORAGE_KEY = 'grammar_quest_seen_v1';
+        // 間違えた問題の一覧（localStorageキー）
+        const MISTAKES_STORAGE_KEY = 'grammar_quest_mistakes_v1';
+
+        function loadSeenMap() {
+            try {
+                const raw = localStorage.getItem(SEEN_STORAGE_KEY);
+                return raw ? JSON.parse(raw) : { normal: [], hard: [] };
+            } catch (e) {
+                return { normal: [], hard: [] };
+            }
+        }
+
+        function saveSeenMap(map) {
+            try {
+                localStorage.setItem(SEEN_STORAGE_KEY, JSON.stringify(map));
+            } catch (e) {
+                // 保存できない環境では無視
+            }
+        }
+
+        function loadMistakesList() {
+            try {
+                const raw = localStorage.getItem(MISTAKES_STORAGE_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveMistakesList(list) {
+            try {
+                localStorage.setItem(MISTAKES_STORAGE_KEY, JSON.stringify(list));
+            } catch (e) {
+                // 保存できない環境では無視
+            }
+        }
+
+        function addMistakeRecord(item) {
+            const list = loadMistakesList();
+            const exists = list.some(m => m.sentence === item.sentence && m.difficulty === item.difficulty);
+            if (!exists) {
+                list.unshift(item);
+                saveMistakesList(list);
+                updateMistakesUI();
+            }
+        }
+
+        function clearSavedMistakes() {
+            saveMistakesList([]);
+            updateMistakesUI();
+            playSound('start');
+        }
+
+        function updateMistakesUI() {
+            const list = loadMistakesList();
+            const countEl = document.getElementById('mistakes-tab-count');
+            const listEl = document.getElementById('saved-mistakes-list');
+            const clearBtn = document.getElementById('clear-mistakes-btn');
+            if (countEl) countEl.textContent = list.length;
+            if (!listEl) return;
+
+            if (list.length === 0) {
+                if (clearBtn) clearBtn.classList.add('hidden');
+                listEl.innerHTML = `
+                    <div class="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-6 text-center text-xs font-bold text-slate-400">
+                        <i class="fa-solid fa-face-smile-beam text-2xl text-emerald-400 mb-2 block"></i>
+                        まだ間違えた問題はありません。<br>クエストに挑戦してね！
+                    </div>`;
+                return;
+            }
+
+            if (clearBtn) clearBtn.classList.remove('hidden');
+            listEl.innerHTML = '';
+            list.forEach(item => {
+                const diffBadge = item.difficulty === 'hard'
+                    ? '<span class="bg-rose-100 text-rose-700 font-bold px-1.5 py-0.5 rounded text-[10px]">むずかしい</span>'
+                    : '<span class="bg-emerald-100 text-emerald-700 font-bold px-1.5 py-0.5 rounded text-[10px]">ふつう</span>';
+                const div = document.createElement('div');
+                div.className = 'bg-white border border-rose-200 rounded-xl p-3 text-xs shadow-sm';
+                div.innerHTML = `
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        ${diffBadge}
+                        <span class="bg-emerald-100 text-emerald-700 font-black px-2 py-0.5 rounded text-[10px]">正解：${item.correct}</span>
+                    </div>
+                    <div class="font-bold text-slate-800 text-sm mb-1">${item.sentence}</div>
+                    <div class="text-slate-600 leading-snug">${item.explanation}</div>
+                `;
+                listEl.appendChild(div);
+            });
+        }
+
+        function switchStartTab(tab) {
+            const tabPlay = document.getElementById('tab-play');
+            const tabMistakes = document.getElementById('tab-mistakes');
+            const panelPlay = document.getElementById('start-panel-play');
+            const panelMistakes = document.getElementById('start-panel-mistakes');
+
+            if (tab === 'mistakes') {
+                tabMistakes.className = 'py-2 px-3 rounded-xl font-black text-xs sm:text-sm bg-white text-rose-600 shadow-sm transition';
+                tabPlay.className = 'py-2 px-3 rounded-xl font-black text-xs sm:text-sm text-slate-500 hover:text-indigo-700 transition';
+                panelPlay.classList.add('hidden');
+                panelMistakes.classList.remove('hidden');
+                updateMistakesUI();
+            } else {
+                tabPlay.className = 'py-2 px-3 rounded-xl font-black text-xs sm:text-sm bg-white text-indigo-700 shadow-sm transition';
+                tabMistakes.className = 'py-2 px-3 rounded-xl font-black text-xs sm:text-sm text-slate-500 hover:text-rose-600 transition';
+                panelMistakes.classList.add('hidden');
+                panelPlay.classList.remove('hidden');
+            }
+        }
+
+        function updateUnseenDisplay() {
+            const el = document.getElementById('unseen-count');
+            if (!el) return;
+            const pool = currentDifficulty === 'hard' ? QUESTION_POOL_HARD : QUESTION_POOL_NORMAL;
+            const map = loadSeenMap();
+            const seenSet = new Set(map[currentDifficulty] || []);
+            const unseen = pool.filter(q => !seenSet.has(q.sentence)).length;
+            el.textContent = unseen;
+        }
+
+        function resetSeenHistory() {
+            const map = loadSeenMap();
+            map[currentDifficulty] = [];
+            saveSeenMap(map);
+            updateUnseenDisplay();
+            playSound('start');
+        }
+
+        /* =========================================================
+         * 2.5 可愛いモンスターデータ（オリジナルSVG）
+         * ========================================================= */
+        const MONSTERS = [
+            {
+                name: "ぷるんスライム",
+                speech: "「ぷるぷる！文法わかるかな？」",
+                hurtSpeech: "「ぷにゅ〜！やられた〜！」",
+                tauntSpeech: "「えへへ、おしかったね！」",
+                svg: `<svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md">
+                    <ellipse cx="60" cy="102" rx="34" ry="8" fill="#000" opacity="0.12"/>
+                    <path d="M22 82 C20 42, 42 22, 60 18 C78 22, 100 42, 98 82 C98 96, 80 100, 60 100 C40 100, 22 96, 22 82 Z" fill="#60a5fa" stroke="#2563eb" stroke-width="4"/>
+                    <ellipse cx="42" cy="42" rx="10" ry="6" fill="#fff" opacity="0.55" transform="rotate(-25 42 42)"/>
+                    <circle cx="46" cy="64" r="6" fill="#1e293b"/>
+                    <circle cx="74" cy="64" r="6" fill="#1e293b"/>
+                    <circle cx="44" cy="62" r="2.2" fill="#fff"/>
+                    <circle cx="72" cy="62" r="2.2" fill="#fff"/>
+                    <ellipse cx="35" cy="72" rx="6" ry="3.5" fill="#f472b6" opacity="0.7"/>
+                    <ellipse cx="85" cy="72" rx="6" ry="3.5" fill="#f472b6" opacity="0.7"/>
+                    <path d="M53 72 Q60 79 67 72" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                name: "ウサみみマメ",
+                speech: "「ぴょん！この文節はどれ？」",
+                hurtSpeech: "「ぴぇん！すごい攻撃だ〜！」",
+                tauntSpeech: "「ぴょぴょ！次は負けないよ！」",
+                svg: `<svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md">
+                    <ellipse cx="60" cy="102" rx="30" ry="7" fill="#000" opacity="0.12"/>
+                    <ellipse cx="40" cy="28" rx="9" ry="20" fill="#fbcfe8" stroke="#db2777" stroke-width="3.5" transform="rotate(-12 40 28)"/>
+                    <ellipse cx="80" cy="28" rx="9" ry="20" fill="#fbcfe8" stroke="#db2777" stroke-width="3.5" transform="rotate(12 80 28)"/>
+                    <ellipse cx="60" cy="70" rx="36" ry="30" fill="#f472b6" stroke="#db2777" stroke-width="4"/>
+                    <circle cx="46" cy="66" r="5.5" fill="#1e293b"/>
+                    <circle cx="74" cy="66" r="5.5" fill="#1e293b"/>
+                    <circle cx="44" cy="64" r="2" fill="#fff"/>
+                    <circle cx="72" cy="64" r="2" fill="#fff"/>
+                    <path d="M55 75 Q60 79 65 75" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                name: "もりもりパンプキン",
+                speech: "「ふっふっふ、ひっかけに注意！」",
+                hurtSpeech: "「ひぇ〜！目が回るよ〜！」",
+                tauntSpeech: "「かぼちゃパワーの勝ちだね！」",
+                svg: `<svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md">
+                    <ellipse cx="60" cy="102" rx="34" ry="8" fill="#000" opacity="0.12"/>
+                    <rect x="55" y="18" width="10" height="16" rx="4" fill="#16a34a" stroke="#14532d" stroke-width="3"/>
+                    <ellipse cx="60" cy="68" rx="38" ry="30" fill="#fb923c" stroke="#c2410c" stroke-width="4"/>
+                    <path d="M48 40 Q42 68 48 96" fill="none" stroke="#c2410c" stroke-width="2.5" opacity="0.5"/>
+                    <path d="M72 40 Q78 68 72 96" fill="none" stroke="#c2410c" stroke-width="2.5" opacity="0.5"/>
+                    <polygon points="40,58 50,58 45,68" fill="#fef08a"/>
+                    <polygon points="70,58 80,58 75,68" fill="#fef08a"/>
+                    <path d="M46 78 Q60 88 74 78" fill="none" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                name: "ぽよんキノコ",
+                speech: "「のこのこ！答えをえらんでね！」",
+                hurtSpeech: "「うわ〜ん！かさ が飛んじゃう〜！」",
+                tauntSpeech: "「ふふん、まだ元気いっぱい！」",
+                svg: `<svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md">
+                    <ellipse cx="60" cy="102" rx="28" ry="7" fill="#000" opacity="0.12"/>
+                    <rect x="42" y="60" width="36" height="36" rx="14" fill="#fef3c7" stroke="#d97706" stroke-width="3.5"/>
+                    <path d="M18 62 C18 28, 102 28, 102 62 Z" fill="#a855f7" stroke="#6b21a8" stroke-width="4"/>
+                    <circle cx="42" cy="46" r="6" fill="#fff" opacity="0.85"/>
+                    <circle cx="76" cy="44" r="7" fill="#fff" opacity="0.85"/>
+                    <circle cx="60" cy="36" r="4.5" fill="#fff" opacity="0.85"/>
+                    <circle cx="51" cy="76" r="4.5" fill="#1e293b"/>
+                    <circle cx="69" cy="76" r="4.5" fill="#1e293b"/>
+                    <path d="M55 85 Q60 89 65 85" fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                name: "ほしぞらクラウン",
+                speech: "「キラキラ！文法マスターかな？」",
+                hurtSpeech: "「まぶしすぎる正解だ〜！」",
+                tauntSpeech: "「まだまだいけるよ！」",
+                svg: `<svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md">
+                    <ellipse cx="60" cy="102" rx="30" ry="7" fill="#000" opacity="0.12"/>
+                    <polygon points="36,36 46,16 60,32 74,16 84,36" fill="#fde047" stroke="#ca8a04" stroke-width="3.5" stroke-linejoin="round"/>
+                    <circle cx="60" cy="68" r="32" fill="#34d399" stroke="#059669" stroke-width="4"/>
+                    <circle cx="48" cy="64" r="5.5" fill="#1e293b"/>
+                    <circle cx="72" cy="64" r="5.5" fill="#1e293b"/>
+                    <circle cx="46" cy="62" r="2" fill="#fff"/>
+                    <circle cx="70" cy="62" r="2" fill="#fff"/>
+                    <ellipse cx="38" cy="72" rx="5" ry="3" fill="#fda4af" opacity="0.8"/>
+                    <ellipse cx="82" cy="72" rx="5" ry="3" fill="#fda4af" opacity="0.8"/>
+                    <path d="M52 76 Q60 84 68 76" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+                </svg>`
+            }
+        ];
+
+        // DOM要素
+        const screenStart = document.getElementById('screen-start');
+        const screenQuiz = document.getElementById('screen-quiz');
+        const screenResult = document.getElementById('screen-result');
+        const monsterNameEl = document.getElementById('monster-name');
+        const monsterSpriteEl = document.getElementById('monster-sprite');
+        const monsterSpeechEl = document.getElementById('monster-speech');
+        const defeatedCountEl = document.getElementById('defeated-count');
+        const slashFxEl = document.getElementById('slash-fx');
+        const damageTextEl = document.getElementById('damage-text');
+        const livesDisplayEl = document.getElementById('lives-display');
+        const progressBar = document.getElementById('progress-bar');
+        const qCurrentEl = document.getElementById('q-current');
+        const qTotalEl = document.getElementById('q-total');
+        const quizDiffBadge = document.getElementById('quiz-diff-badge');
+        const comboBadgeEl = document.getElementById('combo-badge');
+        const comboCountEl = document.getElementById('combo-count');
+        const scoreDisplayEl = document.getElementById('score-display');
+        const timerContainer = document.getElementById('timer-container');
+        const timerText = document.getElementById('timer-text');
+        const timerBar = document.getElementById('timer-bar');
+        const questionCard = document.getElementById('question-card');
+        const questionSentence = document.getElementById('question-sentence');
+        const feedbackPopup = document.getElementById('feedback-popup');
+        const choiceButtons = document.querySelectorAll('.choice-btn');
+        const explanationBox = document.getElementById('explanation-box');
+        const explanationTitle = document.getElementById('explanation-title');
+        const explanationText = document.getElementById('explanation-text');
+
+        /* =========================================================
+         * 3. 効果音（Web Audio API）
+         * ========================================================= */
+        let audioCtx = null;
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            if (icon) {
+                icon.className = soundEnabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark';
+            }
+        }
+
+        function playTone(freq, duration, type = 'sine', delay = 0) {
+            if (!soundEnabled) return;
+            ensureAudio();
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime + delay;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+        }
+
+        function playSound(kind) {
+            if (kind === 'start') {
+                playTone(523.25, 0.12, 'triangle', 0);
+                playTone(659.25, 0.12, 'triangle', 0.08);
+                playTone(783.99, 0.18, 'triangle', 0.16);
+            } else if (kind === 'correct') {
+                playTone(587.33, 0.12, 'sine', 0);
+                playTone(880, 0.22, 'sine', 0.1);
+            } else if (kind === 'wrong') {
+                playTone(220, 0.18, 'sawtooth', 0);
+                playTone(185, 0.25, 'sawtooth', 0.12);
+            }
+        }
+
+        /* =========================================================
+         * 4. 紙吹雪エフェクト
+         * ========================================================= */
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const cCtx = confettiCanvas.getContext('2d');
+        let confettiParticles = [];
+        let confettiAnimId = null;
+
+        function resizeConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeConfetti);
+        resizeConfetti();
+
+        function launchConfetti() {
+            const colors = ['#f43f5e', '#f59e0b', '#10b981', '#3b82f6', '#a855f7', '#fde047'];
+            for (let i = 0; i < 45; i++) {
+                confettiParticles.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: -10 - Math.random() * 40,
+                    size: 6 + Math.random() * 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    speedY: 3 + Math.random() * 4,
+                    speedX: (Math.random() - 0.5) * 4,
+                    rot: Math.random() * 360,
+                    rotSpeed: (Math.random() - 0.5) * 10
+                });
+            }
+            if (!confettiAnimId) updateConfetti();
+        }
+
+        function updateConfetti() {
+            cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            confettiParticles = confettiParticles.filter(p => p.y < confettiCanvas.height + 20);
+            confettiParticles.forEach(p => {
+                p.y += p.speedY;
+                p.x += p.speedX;
+                p.rot += p.rotSpeed;
+                cCtx.save();
+                cCtx.translate(p.x, p.y);
+                cCtx.rotate((p.rot * Math.PI) / 180);
+                cCtx.fillStyle = p.color;
+                cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                cCtx.restore();
+            });
+            if (confettiParticles.length > 0) {
+                confettiAnimId = requestAnimationFrame(updateConfetti);
+            } else {
+                confettiAnimId = null;
+            }
+        }
+
+        /* =========================================================
+         * 5. 難易度・問題数選択・ゲームの開始
+         * ========================================================= */
+        function selectDifficulty(diff) {
+            currentDifficulty = diff;
+            const btnNormal = document.getElementById('diff-normal');
+            const btnHard = document.getElementById('diff-hard');
+
+            if (diff === 'normal') {
+                btnNormal.classList.add('option-active', 'border-emerald-400');
+                btnNormal.classList.remove('opacity-80', 'border-emerald-200');
+                btnHard.classList.remove('option-active', 'border-rose-500');
+                btnHard.classList.add('opacity-80', 'border-rose-200');
+            } else {
+                btnHard.classList.add('option-active', 'border-rose-500');
+                btnHard.classList.remove('opacity-80', 'border-rose-200');
+                btnNormal.classList.remove('option-active', 'border-emerald-400');
+                btnNormal.classList.add('opacity-80', 'border-emerald-200');
+            }
+            updateUnseenDisplay();
+        }
+
+        function selectQuestionCount(count) {
+            totalQuestions = count;
+            [10, 20, 50].forEach(c => {
+                const btn = document.getElementById(`count-${c}`);
+                if (c === count) {
+                    btn.classList.add('option-active', 'border-indigo-400');
+                    btn.classList.remove('opacity-80', 'border-indigo-200');
+                } else {
+                    btn.classList.remove('option-active', 'border-indigo-400');
+                    btn.classList.add('opacity-80', 'border-indigo-200');
+                }
+            });
+        }
+
+        function shuffle(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function startGame(mode) {
+            currentMode = mode;
+            playSound('start');
+
+            const pool = currentDifficulty === 'hard' ? QUESTION_POOL_HARD : QUESTION_POOL_NORMAL;
+            const perCat = totalQuestions / 5;
+            const categories = ["修飾語", "独立語", "接続語", "並立の関係", "補助の関係"];
+
+            // 出題済み履歴を読み込み、未出題の問題を優先して選出
+            const seenMap = loadSeenMap();
+            let seenList = seenMap[currentDifficulty] || [];
+            const seenSet = new Set(seenList);
+
+            let selected = [];
+            categories.forEach(cat => {
+                const catAll = pool.filter(q => q.answer === cat);
+                const unseen = shuffle(catAll.filter(q => !seenSet.has(q.sentence)));
+                const seen = shuffle(catAll.filter(q => seenSet.has(q.sentence)));
+                const picked = [];
+
+                // まず未出題から選ぶ
+                for (const q of unseen) {
+                    if (picked.length < perCat) picked.push(q);
+                }
+                // 足りなければ既出から補う
+                for (const q of seen) {
+                    if (picked.length < perCat) picked.push(q);
+                }
+                selected.push(...picked);
+            });
+            questions = shuffle(selected);
+
+            // 今回の出題問題を履歴に追加（50問すべて出し切ったら次の周用にリセット）
+            questions.forEach(q => seenSet.add(q.sentence));
+            if (seenSet.size >= pool.length) {
+                seenMap[currentDifficulty] = [];
+            } else {
+                seenMap[currentDifficulty] = Array.from(seenSet);
+            }
+            saveSeenMap(seenMap);
+            updateUnseenDisplay();
+
+            currentIndex = 0;
+            score = 0;
+            combo = 0;
+            maxCombo = 0;
+            correctCount = 0;
+            maxLives = currentDifficulty === 'hard' ? 3 : 5;
+            lives = maxLives;
+            isGameOver = false;
+            wrongHistory = [];
+
+            qTotalEl.textContent = totalQuestions;
+            scoreDisplayEl.textContent = 0;
+            defeatedCountEl.textContent = 0;
+            comboBadgeEl.classList.add('hidden');
+            updateLivesDisplay();
+
+            if (currentDifficulty === 'hard') {
+                quizDiffBadge.textContent = 'むずかしい';
+                quizDiffBadge.className = 'bg-rose-100 text-rose-700 font-black text-xs px-2.5 py-1 rounded-full border border-rose-200';
+            } else {
+                quizDiffBadge.textContent = 'ふつう';
+                quizDiffBadge.className = 'bg-emerald-100 text-emerald-700 font-black text-xs px-2.5 py-1 rounded-full border border-emerald-200';
+            }
+
+            if (currentMode === 'timed') {
+                timerContainer.classList.remove('hidden');
+            } else {
+                timerContainer.classList.add('hidden');
+            }
+
+            screenStart.classList.add('hidden');
+            screenResult.classList.add('hidden');
+            screenQuiz.classList.remove('hidden');
+
+            showQuestion();
+        }
+
+        function updateLivesDisplay() {
+            let heartsHtml = '';
+            for (let i = 0; i < maxLives; i++) {
+                if (i < lives) {
+                    heartsHtml += '<i class="fa-solid fa-heart text-rose-500"></i>';
+                } else {
+                    heartsHtml += '<i class="fa-regular fa-heart text-rose-200"></i>';
+                }
+            }
+            if (livesDisplayEl) livesDisplayEl.innerHTML = heartsHtml;
+        }
+
+        function showQuestion() {
+            isAnswered = false;
+            const q = questions[currentIndex];
+            qCurrentEl.textContent = currentIndex + 1;
+            const progressPct = (currentIndex / totalQuestions) * 100;
+            progressBar.style.width = `${progressPct}%`;
+            questionSentence.innerHTML = q.sentence;
+            questionCard.classList.remove('animate-shake');
+            feedbackPopup.classList.add('hidden');
+            explanationBox.classList.add('hidden');
+
+            // 現在の問題に対応する可愛いモンスターを登場させる
+            const m = MONSTERS[currentIndex % MONSTERS.length];
+            monsterNameEl.textContent = m.name;
+            monsterSpriteEl.innerHTML = m.svg;
+            monsterSpriteEl.className = 'monster-idle w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center select-none';
+            monsterSpeechEl.textContent = m.speech;
+            slashFxEl.classList.add('hidden');
+            slashFxEl.classList.remove('slash-active');
+            damageTextEl.classList.add('hidden');
+            damageTextEl.classList.remove('damage-pop');
+
+            choiceButtons.forEach(btn => {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'bg-emerald-100', 'border-emerald-500', 'text-emerald-900', 'bg-rose-100', 'border-rose-500', 'text-rose-900');
+                btn.classList.add('bg-white', 'border-indigo-200', 'hover:bg-indigo-50');
+            });
+
+            clearInterval(timerInterval);
+            if (currentMode === 'timed') {
+                timeLeft = TIME_LIMIT;
+                timerText.textContent = `${timeLeft.toFixed(1)}秒`;
+                timerBar.style.width = '100%';
+                timerInterval = setInterval(() => {
+                    timeLeft = Math.max(0, timeLeft - 0.1);
+                    timerText.textContent = `${timeLeft.toFixed(1)}秒`;
+                    timerBar.style.width = `${(timeLeft / TIME_LIMIT) * 100}%`;
+                    if (timeLeft <= 0) {
+                        clearInterval(timerInterval);
+                        selectAnswer('__TIMEOUT__');
+                    }
+                }, 100);
+            }
+        }
+
+        function selectAnswer(choice) {
+            if (isAnswered) return;
+            isAnswered = true;
+            clearInterval(timerInterval);
+
+            const q = questions[currentIndex];
+            const isCorrect = choice === q.answer;
+
+            choiceButtons.forEach(btn => {
+                btn.disabled = true;
+                if (btn.dataset.choice === q.answer) {
+                    btn.classList.remove('bg-white', 'border-indigo-200', 'hover:bg-indigo-50');
+                    btn.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
+                } else if (btn.dataset.choice === choice && !isCorrect) {
+                    btn.classList.remove('bg-white', 'border-indigo-200', 'hover:bg-indigo-50');
+                    btn.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-900');
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            if (isCorrect) {
+                playSound('correct');
+                correctCount++;
+                combo++;
+                if (combo > maxCombo) maxCombo = combo;
+
+                // モンスターを倒すバトル演出！
+                const m = MONSTERS[currentIndex % MONSTERS.length];
+                defeatedCountEl.textContent = correctCount;
+                monsterSpeechEl.textContent = m.hurtSpeech;
+                slashFxEl.classList.remove('hidden');
+                void slashFxEl.offsetWidth; // アニメーション再再生用
+                slashFxEl.classList.add('slash-active');
+                damageTextEl.textContent = combo >= 2 ? `かいしん！` : `ヒット！`;
+                damageTextEl.classList.remove('hidden');
+                void damageTextEl.offsetWidth;
+                damageTextEl.classList.add('damage-pop');
+                monsterSpriteEl.className = 'monster-hit w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center select-none';
+                setTimeout(() => {
+                    if (isAnswered) {
+                        monsterSpriteEl.className = 'monster-defeat w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center select-none';
+                    }
+                }, 420);
+
+                const basePt = currentDifficulty === 'hard' ? 120 : 100;
+                const comboBonus = (combo - 1) * 20;
+                const timeBonus = currentMode === 'timed' ? Math.round(timeLeft * 5) : 0;
+                score += basePt + comboBonus + timeBonus;
+                scoreDisplayEl.textContent = score;
+
+                if (combo >= 2) {
+                    comboBadgeEl.classList.remove('hidden');
+                    comboCountEl.textContent = combo;
+                    feedbackPopup.textContent = `すごい！${combo}連続！`;
+                } else {
+                    feedbackPopup.textContent = 'ナイス正解！';
+                }
+                feedbackPopup.classList.remove('hidden');
+                launchConfetti();
+
+                explanationBox.className = 'rounded-2xl p-4 sm:p-5 border-2 border-emerald-300 bg-emerald-50 mb-2';
+                explanationTitle.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-500"></i> <span class="text-emerald-800">正解！</span>';
+            } else {
+                playSound('wrong');
+                combo = 0;
+                comboBadgeEl.classList.add('hidden');
+                questionCard.classList.add('animate-shake');
+
+                lives = Math.max(0, lives - 1);
+                updateLivesDisplay();
+                if (lives === 0) {
+                    isGameOver = true;
+                }
+
+                // 不正解時のモンスター演出
+                const m = MONSTERS[currentIndex % MONSTERS.length];
+                monsterSpeechEl.textContent = isGameOver ? '「やったー！ボクたちの勝ちだー！」' : m.tauntSpeech;
+                monsterSpriteEl.className = 'monster-attack w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center select-none';
+                setTimeout(() => {
+                    if (isAnswered) {
+                        monsterSpriteEl.className = 'monster-idle w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center select-none';
+                    }
+                }, 380);
+
+                wrongHistory.push({
+                    sentence: q.sentence,
+                    correct: q.answer,
+                    userChoice: choice === '__TIMEOUT__' ? '時間切れ' : choice,
+                    explanation: q.explanation
+                });
+                addMistakeRecord({
+                    sentence: q.sentence,
+                    correct: q.answer,
+                    explanation: q.explanation,
+                    difficulty: currentDifficulty
+                });
+
+                explanationBox.className = 'rounded-2xl p-4 sm:p-5 border-2 border-rose-300 bg-rose-50 mb-2';
+                explanationTitle.innerHTML = choice === '__TIMEOUT__'
+                    ? `<i class="fa-solid fa-clock text-rose-500"></i> <span class="text-rose-800">時間切れ！正解は「${q.answer}」</span>`
+                    : `<i class="fa-solid fa-circle-xmark text-rose-500"></i> <span class="text-rose-800">おしい！正解は「${q.answer}」</span>`;
+            }
+
+            explanationText.textContent = q.explanation;
+            explanationBox.classList.remove('hidden');
+
+            const nextBtn = document.getElementById('next-btn');
+            if (isGameOver) {
+                nextBtn.innerHTML = '<span>ゲームオーバー…結果を見る</span> <i class="fa-solid fa-skull"></i>';
+                nextBtn.className = 'btn-choice w-full py-3.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-black text-base flex items-center justify-center gap-2';
+            } else if (currentIndex === totalQuestions - 1) {
+                nextBtn.innerHTML = '<span>結果を見る！</span> <i class="fa-solid fa-trophy"></i>';
+                nextBtn.className = 'btn-choice w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-base flex items-center justify-center gap-2';
+            } else {
+                nextBtn.innerHTML = '<span>次の問題へ</span> <i class="fa-solid fa-arrow-right"></i>';
+                nextBtn.className = 'btn-choice w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-base flex items-center justify-center gap-2';
+            }
+        }
+
+        function nextQuestion() {
+            if (isGameOver) {
+                showResult();
+                return;
+            }
+            currentIndex++;
+            if (currentIndex >= totalQuestions) {
+                progressBar.style.width = '100%';
+                showResult();
+            } else {
+                showQuestion();
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !screenQuiz.classList.contains('hidden') && isAnswered) {
+                nextQuestion();
+            }
+        });
+
+        function showResult() {
+            screenQuiz.classList.add('hidden');
+            screenResult.classList.remove('hidden');
+
+            document.getElementById('result-correct').textContent = correctCount;
+            document.getElementById('result-total').textContent = totalQuestions;
+            const maxComboEl = document.getElementById('result-max-combo');
+            if (maxComboEl) maxComboEl.textContent = maxCombo;
+            const resultScoreEl = document.getElementById('result-score');
+            if (resultScoreEl) resultScoreEl.textContent = score;
+
+            const ratio = correctCount / totalQuestions;
+            let rank = "";
+            let msg = "";
+            const isHard = currentDifficulty === 'hard';
+
+            if (isGameOver) {
+                rank = "💀 ゲームオーバー…";
+                msg = "残機がなくなってしまった！間違えた問題を復習してリベンジしよう！";
+            } else if (correctCount === totalQuestions) {
+                rank = isHard ? "👑 Sランク！超・文法神" : "🏆 Sランク！文法マスター";
+                msg = isHard
+                    ? "応用・ひっかけ問題を全問正解！天才すぎる！！"
+                    : "パーフェクト！「むずかしい」コースにも挑戦してみよう！";
+                launchConfetti();
+            } else if (ratio >= 0.8) {
+                rank = isHard ? "⭐ Aランク！文法博士" : "⭐ Aランク！文法エキスパート";
+                msg = isHard
+                    ? "ひっかけ問題もよく見抜けたね！すごい実力！"
+                    : "すばらしい成績！あと少しでパーフェクト！";
+            } else if (ratio >= 0.5) {
+                rank = "🔥 Bランク！文法チャレンジャー";
+                msg = "いい調子！間違えた問題をチェックして再挑戦しよう！";
+            } else {
+                rank = "🌱 Cランク！文法ルーキー";
+                msg = isHard
+                    ? "むずかしいコースは手ごわいね！解説を読んでコツをつかもう！"
+                    : "解説を読んでコツをつかめば、すぐにアップできるよ！";
+            }
+
+            document.getElementById('result-rank').textContent = rank;
+            document.getElementById('result-message').textContent = msg;
+
+            const wrongSection = document.getElementById('wrong-review-section');
+            const wrongList = document.getElementById('wrong-list');
+            wrongList.innerHTML = '';
+
+            if (wrongHistory.length > 0) {
+                wrongSection.classList.remove('hidden');
+                wrongHistory.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'bg-white border border-rose-200 rounded-xl p-3 text-xs';
+                    div.innerHTML = `
+                        <div class="font-bold text-slate-800 text-sm mb-1">${item.sentence}</div>
+                        <div class="flex flex-wrap gap-2 mb-1">
+                            <span class="bg-rose-100 text-rose-700 font-bold px-2 py-0.5 rounded">あなた：${item.userChoice}</span>
+                            <span class="bg-emerald-100 text-emerald-700 font-bold px-2 py-0.5 rounded">正解：${item.correct}</span>
+                        </div>
+                        <div class="text-slate-600 leading-snug">${item.explanation}</div>
+                    `;
+                    wrongList.appendChild(div);
+                });
+            } else {
+                wrongSection.classList.add('hidden');
+            }
+        }
+
+        function backToTitle() {
+            clearInterval(timerInterval);
+            screenQuiz.classList.add('hidden');
+            screenResult.classList.add('hidden');
+            screenStart.classList.remove('hidden');
+            updateUnseenDisplay();
+            updateMistakesUI();
+        }
+
+        // 初期表示時に未出題数とにがて一覧を反映
+        updateUnseenDisplay();
+        updateMistakesUI();
+    </script>
+</body>
+</html>
